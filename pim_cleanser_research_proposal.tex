@@ -1,0 +1,764 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+
+\addbibresource{references.bib}
+
+\definecolor{proposalblue}{HTML}{1F4E79}
+\definecolor{proposalgray}{HTML}{F2F4F7}
+\definecolor{proposalborder}{HTML}{D0D5DD}
+\definecolor{codegray}{HTML}{F7F7F7}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=proposalblue,
+  citecolor=proposalblue,
+  urlcolor=proposalblue,
+  pdfauthor={Wafaa M. AL-Madhaji},
+  pdftitle={PIM-Cleanser: A Secure Data-Sanitization Layer for SE-PIM}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small PIM-Cleanser Research Proposal}
+\rhead{\small Research Methodology}
+\cfoot{\thepage}
+\setlength{\headheight}{15pt}
+
+\setstretch{1.18}
+\setlist[itemize]{leftmargin=1.4em}
+\setlist[enumerate]{leftmargin=1.6em}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\setlength{\emergencystretch}{3em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\Urlmuskip=0mu plus 2mu\relax
+\AtBeginBibliography{\small\raggedright}
+\makeatletter
+\renewcommand*\l@subsection{\@dottedtocline{2}{1.5em}{3.3em}}
+\renewcommand*\l@subsubsection{\@dottedtocline{3}{4.8em}{4.2em}}
+\makeatother
+
+\lstdefinestyle{proposalcode}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codegray},
+  frame=single,
+  rulecolor=\color{proposalborder},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true
+}
+\lstset{style=proposalcode}
+
+\newcommand{\proposalTitle}{PIM-Cleanser: A Secure Data-Sanitization Layer for SE-PIM}
+\newcommand{\keyword}[1]{\textbf{#1}}
+\newcommand{\coursebox}[1]{%
+  \vspace{0.5em}
+  \noindent\fcolorbox{proposalborder}{proposalgray}{%
+    \begin{minipage}{0.96\linewidth}
+    #1
+    \end{minipage}}
+  \vspace{0.7em}
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\Large Sana'a University\par}
+  \vspace{0.25cm}
+  {\large Faculty of Computer Science and Information Technology\par}
+  \vspace{0.25cm}
+  {\large Research Methodology Proposal\par}
+  \vspace{2cm}
+  {\Huge\bfseries \proposalTitle \par}
+  \vspace{1.6cm}
+  \begin{tabular}{rl}
+    Prepared by: & Wafaa M. AL-Madhaji \\
+    Course: & Research Methodology \\
+    Instructor: & Dr. Ahmed Alshalabi \\
+    Department: & Information Technology \\
+    Date: & May 2026 \\
+  \end{tabular}
+\end{titlepage}
+
+\pagenumbering{roman}
+
+\section*{Abstract}
+\thispagestyle{plain}
+\addcontentsline{toc}{section}{Abstract}
+Confidential computing and Processing-In-Memory (PIM) architectures are increasingly important for data-intensive cloud workloads because they address two related needs: reducing costly data movement between memory and processors, and protecting sensitive data from untrusted system software. Secure Computation Extension for Processing-In-Memory (SE-PIM), proposed by Duy and Lee, provides the foundational prior architecture for this proposal by combining trusted execution semantics with in-memory computation. However, existing confidential PIM evaluations commonly assume that ingested datasets are already clean. This assumption is problematic because real extract, transform, and load (ETL) pipelines often contain missing values, null sentinels, inconsistent encodings, schema changes, and outliers. If such dirty data is cleaned by a host processor while the data is located in protected memory, conditional cleaning logic can produce data-dependent timing, branching, and memory-access patterns that reveal the location or density of anomalies.
+
+This proposal presents a planned quantitative experimental system-evaluation study of PIM-Cleanser, a secure in-memory data-sanitization layer built on an SE-PIM-based confidential PIM model. SE-PIM itself is treated as prior foundational work rather than as a contribution of this proposal. The proposed study will add a PIM-side cleaning kernel that detects and repairs NaN values, reserved null sentinels, and statistical outliers inside the memory module before the analytical workload executes. The evaluation will use the gem5 architectural simulator, a k-means clustering workload, controlled corrupted datasets, and baselines including clean SE-PIM-style execution, corrupted execution without sanitization, conventional host-side conditional cleaning, full in-PIM sanitization, and hybrid host-PIM cleaning with uniform-stride dummy access semantics. The primary outcomes will include execution-time overhead, clustering quality restoration, dirty-record removal, throughput, and observable access-pattern leakage. The study is expected to contribute the PIM-Cleanser data-sanitization extension and an evaluation methodology for addressing an ETL-stage side-channel gap in SE-PIM-style confidential PIM systems while preserving practical performance.
+
+\textbf{Keywords:} Processing-In-Memory; confidential computing; SE-PIM; data sanitization; ETL; side-channel leakage; gem5 simulation; k-means clustering; research methodology.
+
+\newpage
+\tableofcontents
+\newpage
+\listoftables
+\newpage
+\listoffigures
+\newpage
+\pagenumbering{arabic}
+
+\section{General Topic and Context}
+
+The general topic of this proposal is secure data sanitization for SE-PIM-style confidential Processing-In-Memory workloads. The study is located at the intersection of computer architecture, confidential computing, data quality, and side-channel security. In modern cloud computing environments, many workloads are data intensive: analytics, machine learning, clustering, neural-network training, and large-scale preprocessing all require repeated movement of data between memory and compute units. This movement creates a performance bottleneck commonly described as the memory wall. PIM responds to this bottleneck by moving parts of computation closer to memory, reducing the need to transfer large data blocks across the memory bus \cite{Mutlu2019Processing}.
+
+At the same time, cloud users increasingly require confidentiality guarantees. Sensitive workloads may be executed on shared infrastructure where the operating system, hypervisor, or other tenants cannot always be fully trusted. Trusted Execution Environments (TEEs), memory encryption, and secure enclaves have therefore become central to confidential computing. The SE-PIM architecture of Duy and Lee combines these directions by using PIM modules as trusted extensions of a secure execution environment \cite{Duy2023SEPIM}. That prior architecture is important because it both accelerates data-intensive computation and limits host-visible memory access during computation. In this proposal, SE-PIM is the prior confidential PIM architecture, while PIM-Cleanser is the proposed extension layer that adds secure dirty-data sanitization before analytical execution.
+
+The context of this proposal is not the original design of SE-PIM itself, but the data preparation step that can precede an SE-PIM-style confidential workload. Real data rarely arrives in a clean mathematical form. ETL pipelines commonly encounter missing values, invalid sentinels, malformed records, outliers, duplicated values, and schema inconsistencies. These defects can break downstream analysis or distort machine-learning results \cite{Schelter2018DataQuality,Qi2021DirtyData,Sambasivan2021DataCascades,Fernandes2023DataPreparation}. Therefore, a confidential computing pipeline that protects only the main analytical kernel but ignores secure data cleaning leaves an important practical gap.
+
+\section{Preliminary Literature Scan and Research Gap}
+
+This section reviews prior work on confidential Processing-In-Memory architectures, side-channel leakage in protected execution, and dirty-data processing in analytics in order to establish the research gap addressed by PIM-Cleanser.
+
+\subsection{Summary of Key Prior Studies}
+
+\begingroup\small
+\begin{longtable}{@{}L{0.05\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.24\linewidth}L{0.29\linewidth}@{}}
+\caption{Summary of key prior studies relevant to the proposed research.}
+\label{tab:litmatrix}\\
+\toprule
+\textbf{ID} & \textbf{Reference} & \textbf{Focus} & \textbf{Key contribution} & \textbf{Relevance and gap for this proposal} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Reference} & \textbf{Focus} & \textbf{Key contribution} & \textbf{Relevance and gap for this proposal} \\
+\midrule
+\endhead
+1 & Duy and Lee \cite{Duy2023SEPIM} & Foundational confidential PIM architecture & Presents SE-PIM as a confidential-computing accelerator with secure in-memory execution. & Provides the architectural foundation on which PIM-Cleanser builds to address secure dirty-data sanitization during ETL. \\
+2 & Mutlu et al. \cite{Mutlu2019Processing} & In-memory computation & Explains why moving computation near memory can reduce data movement and improve data-intensive workloads. & Supports the performance motivation for PIM-Cleanser. The work is broad and not focused on confidential data cleaning. \\
+3 & Xu et al. \cite{Xu2015Controlled} & Controlled-channel attacks & Demonstrates deterministic side channels against protected execution. & Establishes that encrypted memory does not automatically hide access patterns. The ETL cleaning phase remains underexplored. \\
+4 & Gruss et al. \cite{Gruss2016Prefetch} & Side-channel attacks & Shows that prefetch behavior can leak protected address information. & Reinforces the need to reason about observable memory behavior. Does not address PIM-side cleaning. \\
+5 & Lee et al. \cite{Lee2017BranchShadowing} & SGX control-flow leakage & Infers fine-grained enclave control flow through branch-shadowing attacks. & Supports the concern that conditional cleaning branches may expose information. The focus is not ETL. \\
+6 & Goldreich and Ostrovsky \cite{Goldreich1996ORAM} & Oblivious RAM & Provides a formal mechanism for hiding access patterns. & Useful conceptual baseline for access-pattern hiding, but full ORAM can be costly for analytics. \\
+7 & Schelter et al. \cite{Schelter2018DataQuality} & Data quality verification & Automates large-scale data-quality checks in production-like settings. & Establishes dirty data as a real operational issue. It does not consider confidential PIM or side-channel leakage. \\
+8 & Qi et al. \cite{Qi2021DirtyData} & Dirty data in ML & Evaluates how missing, inconsistent, and conflicting data affect classification and clustering. & Justifies the need to clean before analytics. Security of cleaning is outside its scope. \\
+9 & Sambasivan et al. \cite{Sambasivan2021DataCascades} & Data cascades in AI & Shows that data-quality failures can propagate into high-stakes AI systems. & Supports the practical importance of data work. Does not address hardware security. \\
+10 & Fernandes et al. \cite{Fernandes2023DataPreparation} & Data preparation review & Reviews discovery, cleaning, transformation, integration, and repair. & Frames cleaning as a required data-preparation phase. Does not examine PIM execution. \\
+11 & Chen et al. \cite{Chen2023MissingHealthcare} & Missing values and imputation & Studies the effect of missing values and imputation in healthcare data. & Shows that missingness can be meaningful and sensitive. Supports privacy motivation. \\
+12 & Chawla and Gionis \cite{Chawla2013KMeansOutliers} & k-means with outliers & Formulates clustering with outliers and shows sensitivity of standard k-means. & Supports the choice of k-means as a workload where dirty data matters. \\
+13 & Im et al. \cite{Im2020NoiseKMeans} & Noise removal for k-means & Studies fast noise removal for k-means clustering. & Motivates explicit handling of noise/outliers before clustering, but not secure cleaning. \\
+14 & Lowe-Power et al. \cite{LowePower2020Gem5} & gem5 simulator & Documents gem5 as a flexible architectural simulator. & Supports the feasibility of a reproducible architecture-level evaluation. \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+\subsection{Synthesis and Research Gap}
+
+The reviewed literature shows three strong but mostly separate research streams. First, PIM research argues that moving computation close to memory can reduce data movement and improve performance for data-intensive workloads \cite{Mutlu2019Processing}. Duy and Lee's SE-PIM extends this idea into the confidential-computing domain by embedding secure execution capabilities into PIM modules \cite{Duy2023SEPIM}. Second, TEE side-channel research demonstrates that encryption alone is not sufficient to protect access patterns, timing, or control flow \cite{Xu2015Controlled,Gruss2016Prefetch,Lee2017BranchShadowing}. Third, data-quality research shows that dirty data is a normal and consequential part of analytics pipelines, not an exceptional case \cite{Schelter2018DataQuality,Qi2021DirtyData,Sambasivan2021DataCascades,Fernandes2023DataPreparation}.
+
+The gap appears where these streams intersect. Current confidential PIM work focuses mainly on secure computation offloading, while data-quality work focuses mainly on improving correctness and downstream model quality. Less attention has been given to the security of the cleaning step itself when cleaning occurs over protected memory. This gap matters because conventional cleaning logic is often conditional: if a value is missing, repair it; if a value is out of range, clamp it; if a sentinel appears, replace it. In a protected memory setting, these data-dependent actions may reveal which records were anomalous, even if the record values remain encrypted. The present proposal therefore focuses on secure data sanitization as a first-class phase in confidential PIM execution.
+
+\section{Problem Statement}
+
+\subsection{Background}
+
+Cloud computing increasingly supports data-intensive workloads that must process large volumes of sensitive information. PIM architectures reduce data movement by executing selected operations near or inside memory, while confidential computing seeks to protect sensitive data from untrusted software layers. SE-PIM, proposed by Duy and Lee, is an important prior step because it combines in-memory acceleration with trusted execution semantics, allowing sensitive workloads to run with reduced host-visible memory traffic \cite{Duy2023SEPIM}. At the same time, real analytics pipelines require data preparation and sanitization before meaningful computation can occur.
+
+\subsection{Current Situation / Practice}
+
+Existing confidential PIM evaluations commonly assume that the input dataset is already clean. In practice, datasets may contain NaN values, null sentinels, outliers, inconsistent encodings, duplicated records, and schema changes. Conventional cleaning is often performed by a host-side processor or by preprocessing code before the protected computation begins. This host-side approach may be convenient, but it introduces conditional branches and write-back behavior that depend on the contents of protected data. If an adversary can observe timing or memory-bus behavior, the cleaning process can expose the location or density of dirty records.
+
+\subsection{Research Gap}
+
+Prior work has studied confidential PIM computation, TEE side channels, ORAM-style access-pattern hiding, and data-quality problems in analytics. However, relatively little work has focused on the security of ETL-stage data sanitization inside SE-PIM-style confidential PIM pipelines. In particular, there is a lack of experimental evaluation of an in-PIM cleaning layer that can both repair dirty data and suppress data-dependent host-visible access patterns while preserving practical performance.
+
+\subsection{Impact / Negative Consequences}
+
+If dirty data must be cleaned outside the protected PIM module, the confidentiality guarantees of the main computation may be undermined before the computation even begins. In sensitive domains such as finance, healthcare, security analytics, and private cloud workloads, the mere pattern of missingness or anomaly location may reveal information about individuals, events, or system behavior. In addition, failing to clean data can distort analytical outcomes, while cleaning it insecurely can leak private information. This creates a methodological and architectural problem: confidential PIM systems need a data-sanitization mechanism that is secure, measurable, reproducible, and efficient.
+
+\section{Purpose Statement}
+
+The purpose of this quantitative experimental system-evaluation study is to develop and evaluate PIM-Cleanser, a secure in-memory data-sanitization layer for an SE-PIM-based confidential Processing-In-Memory model. The study will examine whether PIM-side sanitization and uniform-stride dummy access for hybrid operation can reduce data-dependent side-channel leakage during dirty-data cleaning while restoring analytical quality and maintaining practical runtime overhead; SE-PIM is treated as prior foundational work, and PIM-Cleanser is the proposed extension evaluated here.
+
+\section{Research Questions}
+
+\subsection{Main Research Question}
+
+How can a PIM-based data-sanitization layer built on an SE-PIM foundation improve the security and practical performance of dirty-data cleaning in confidential Processing-In-Memory workloads?
+
+\subsection{Sub-questions}
+
+\begin{enumerate}
+  \item RQ1: To what extent can PIM-Cleanser remove or repair dirty records, including NaN values, null sentinels, and statistical outliers, before a data-intensive workload executes?
+  \item RQ2: How does full in-PIM sanitization affect the execution time of a k-means clustering workload compared with a clean SE-PIM baseline and a corrupted no-sanitization baseline?
+  \item RQ3: How effectively does PIM-Cleanser restore clustering quality compared with execution on corrupted data without sanitization?
+  \item RQ4: How does hybrid cleaning with uniform-stride dummy access semantics affect throughput and runtime overhead at different transfer block sizes?
+  \item RQ5: To what extent does the proposed in-PIM or dummy-shaped cleaning process reduce host-visible data-dependent access-pattern leakage compared with conventional host-side conditional cleaning?
+\end{enumerate}
+
+\section{Research Objectives}
+
+\subsection{General Objective}
+
+To develop and evaluate PIM-Cleanser as a secure data-sanitization extension for an SE-PIM-based confidential PIM model, repairing dirty confidential datasets inside or near the memory module while preserving confidentiality, analytical quality, and practical performance.
+
+\subsection{Specific Objectives}
+
+\begin{enumerate}
+  \item To design a PIM-side cleaning kernel that scans protected memory and repairs NaN values, null sentinels, and outliers before the analytical workload executes.
+  \item To implement a planned PIM-Cleanser evaluation model using an SE-PIM-style execution flow and gem5 simulation.
+  \item To measure the runtime overhead of full in-PIM sanitization relative to clean and corrupted baseline executions.
+  \item To evaluate the effect of sanitization on clustering quality using a k-means workload and a centroid-convergence quality metric.
+  \item To evaluate hybrid cleaning under multiple fixed transfer block sizes and quantify throughput and overhead trade-offs.
+  \item To analyze whether the proposed cleaning modes reduce observable data-dependent access patterns under the defined passive-adversary threat model.
+  \item To document validity threats, limitations, ethical considerations, and reproducibility requirements for future replication.
+\end{enumerate}
+
+\section{Research Hypotheses}
+
+Because this is a quantitative experimental system-evaluation study, the proposal includes directional research hypotheses. These hypotheses will be evaluated through controlled simulation and baseline comparison.
+
+\begin{description}[leftmargin=2.8em,style=nextline]
+  \item[H1:] Full in-PIM sanitization will remove dirty records from the corrupted dataset before the k-means workload executes.
+  \item[H2:] Full in-PIM sanitization will introduce only low runtime overhead compared with the clean SE-PIM baseline.
+  \item[H3:] Sanitization will improve clustering quality compared with the corrupted no-sanitization baseline.
+  \item[H4:] Larger hybrid transfer block sizes will reduce Host-PIM communication overhead compared with smaller transfer block sizes.
+  \item[H5:] Full in-PIM sanitization and dummy-shaped hybrid access will reduce host-visible data-dependent cleaning patterns compared with conventional host-side conditional cleaning.
+\end{description}
+
+\section{Significance of the Study}
+
+This study is significant at theoretical, practical, methodological, and security levels. At the theoretical level, it expands the discussion around SE-PIM-style confidential PIM systems by treating data sanitization as part of secure computation rather than as a preprocessing detail. Existing work such as Duy and Lee's SE-PIM demonstrates the value of secure in-memory computation, but the proposed PIM-Cleanser study extends the problem boundary to include the ETL phase. This matters because a confidentiality guarantee that begins only after data is cleaned may be incomplete.
+
+At the practical level, the proposed study addresses a realistic requirement of cloud analytics: data must be cleaned before analysis. If the cleaning phase leaks anomaly patterns or if it is moved outside the protected execution boundary, organizations may face a trade-off between analytical correctness and confidentiality. PIM-Cleanser is intended to reduce this trade-off by enabling secure cleaning inside the memory module or by shaping hybrid access patterns when external orchestration is necessary.
+
+At the methodological level, the study provides a reproducible evaluation plan for secure data-cleaning mechanisms in architecture simulation. It defines the unit of analysis, corrupted-data generation process, baselines, metrics, and analysis plan. This is useful for future researchers who want to evaluate secure preprocessing in confidential computing systems rather than only evaluating the main computational kernel.
+
+At the security level, the study focuses on a subtle form of leakage: not the leakage of raw values, but the leakage of anomaly location, anomaly density, or repair behavior. In many sensitive datasets, missingness and outliers may themselves carry meaning. Therefore, reducing access-pattern leakage during cleaning can strengthen the privacy posture of confidential analytics.
+
+\section{Scope and Delimitations}
+
+The scope of this study is limited to secure data sanitization for SE-PIM-style confidential PIM workloads. The proposed evaluation will focus on a simulated SE-PIM-based execution model, a PIM-side cleaning kernel, and a k-means clustering workload over controlled corrupted datasets. The main corruption types considered are NaN values, reserved null sentinels, and statistical outliers. The primary evaluation environment is the gem5 architectural simulator. Designing SE-PIM from scratch is outside the scope; SE-PIM is used as the prior architectural foundation.
+
+The study is delimited in the following ways:
+
+\begin{itemize}
+  \item It focuses on PIM-side and hybrid sanitization, not on all possible ETL operations.
+  \item It uses k-means clustering as the main workload because clustering is sensitive to dirty data and has clear quality metrics.
+  \item It uses controlled synthetic corruption so that corruption rate, corruption type, and corruption location are known.
+  \item It evaluates a passive bus-observation adversary who observes timing and memory-access patterns but cannot modify hardware or break cryptographic primitives.
+  \item It does not attempt to design a full commercial PIM product or a complete database-cleaning system.
+  \item It does not claim to solve all side channels; power analysis, electromagnetic leakage, and microarchitectural cache effects are outside the main scope.
+\end{itemize}
+
+\section{Limitations}
+
+Several limitations should be considered when interpreting the expected results. First, the evaluation is simulation-based. gem5 provides a controlled and reproducible architectural simulation environment, but simulation may not capture every detail of real PIM hardware. Second, the selected workload is k-means clustering. Although k-means is suitable for demonstrating the effect of NaNs, sentinels, and outliers, other workloads may respond differently to dirty data and cleaning overhead. Third, the proposed corruption model is controlled and reproducible, but real production data may contain more complex errors, mixed schema problems, duplicate relationships, and domain-specific invalid values.
+
+Fourth, the security evaluation focuses on observable access-pattern and timing behavior under a passive adversary. This is appropriate for studying ETL side-channel leakage at the memory-bus level, but it does not cover every possible attacker. Fifth, the proposed cleaner uses simple imputation and clamping strategies. More advanced imputation, such as per-feature mean or model-based repair, may improve analytical quality but may also introduce additional computation and security complexity. Sixth, the proposal assumes access to a workable SE-PIM-style simulation model and enough time to implement and validate the cleaning kernels. These limitations will be documented transparently and used to identify future research directions.
+
+\section{Definition of Key Terms}
+
+\begin{longtable}{@{}L{0.24\linewidth}L{0.72\linewidth}@{}}
+\caption{Definition of key terms for this proposal.}
+\label{tab:terms}\\
+\toprule
+\textbf{Term} & \textbf{Definition in this study} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Term} & \textbf{Definition in this study} \\
+\midrule
+\endhead
+Processing-In-Memory (PIM) & An architecture that places computation close to or inside memory to reduce data movement between memory and processors. \\
+Confidential Computing & A computing model that protects data during execution, often using hardware-supported isolation and memory protection. \\
+Trusted Execution Environment (TEE) & A hardware-supported isolated execution environment intended to protect code and data from untrusted system software. \\
+SE-PIM & Secure Computation Extension for Processing-In-Memory, proposed by Duy and Lee and used here as the prior architectural foundation for confidential in-memory computation. \\
+Data Sanitization & The process of detecting and repairing dirty records such as NaN values, null sentinels, and outliers before analysis. \\
+Dirty Data & Data that contains missing values, invalid sentinel values, outliers, inconsistent encodings, or other defects that may distort computation. \\
+NaN & Not-a-Number, a floating-point representation for undefined or unrepresentable numerical values. \\
+Null Sentinel & A reserved marker used to represent missing or invalid data. In this study, sentinel values are treated as dirty records that require repair. \\
+Outlier & A value outside an expected numerical range. In this study, outliers are clamped to predefined bounds during sanitization. \\
+Side-Channel Leakage & Leakage through observable behavior such as memory access patterns, timing, or control flow rather than through direct disclosure of data values. \\
+Uniform-Stride Dummy Access & Artificially regular memory access behavior intended to hide which accesses correspond to real dirty records. \\
+gem5 & An architectural simulator used to model hardware systems and evaluate performance behavior. \\
+Unit of Analysis & The entity over which the main comparison or inference is made. In this study, the primary unit is an experimental run under a defined condition. \\
+\bottomrule
+\end{longtable}
+
+\section{Brief Methodology Overview}
+
+This study will use a quantitative experimental system-evaluation design. The proposed extension, PIM-Cleanser, will be evaluated against SE-PIM-style baseline execution modes in a controlled simulation environment. The general procedure will be:
+
+\begin{enumerate}
+  \item Configure or reuse an SE-PIM-based simulated architecture in gem5 as the foundation.
+  \item Generate or prepare a clean baseline dataset for a k-means clustering workload.
+  \item Inject controlled dirty records into the dataset using fixed corruption types and random seeds.
+  \item Execute baseline modes: clean execution, corrupted execution without sanitization, and conventional host-side conditional cleaning.
+  \item Execute the proposed full in-PIM cleaning mode.
+  \item Execute hybrid cleaning mode across fixed block sizes with dummy access semantics.
+  \item Collect runtime, throughput, dirty-record count, quality, and access-pattern observability metrics.
+  \item Analyze overhead, quality restoration, leakage reduction, and trade-offs across modes.
+\end{enumerate}
+
+\section{Organization of the Proposal}
+
+The proposal is organized into four main parts. The first part introduces the topic, problem, purpose, research questions, objectives, significance, scope, limitations, terms, and brief methodology overview. The second part reviews the related literature and synthesizes the research gap. The third part describes the methodology in detail, including research design, variables, dataset, environment, protocol, baselines, metrics, analysis plan, ethics, validity threats, and reproducibility. The fourth part presents expected outcomes, the work plan, and the references.
+
+\section{Focused Literature Review and Conceptual Framework}
+
+\subsection{Processing-In-Memory and the Memory Wall}
+
+The memory wall describes the growing gap between processor speed and the cost of moving data between memory and computation units. Data-intensive workloads often spend a large amount of time and energy moving data rather than performing the actual computation. PIM addresses this issue by placing computation closer to memory, thereby reducing bandwidth pressure and improving locality \cite{Mutlu2019Processing}. This architectural direction is especially relevant for analytics workloads that repeatedly scan large arrays or matrices.
+
+The proposed PIM-Cleanser study builds on this idea but shifts attention to a preprocessing task. Data sanitization is often a scan-heavy operation: every record may need to be checked for missing or anomalous values. This makes cleaning a natural candidate for PIM execution because the operation is close to memory, repetitive, and data intensive.
+
+\subsection{Confidential Computing and SE-PIM}
+
+Confidential computing protects data while it is being processed. TEEs and enclaves attempt to isolate sensitive computation from untrusted system software. However, conventional TEEs still rely on memory transfers that may expose access patterns. Duy and Lee's SE-PIM addresses this issue by combining PIM with secure execution semantics, including memory lockdown and attestation \cite{Duy2023SEPIM}. By executing sensitive operations inside memory, SE-PIM reduces host-visible interactions and limits the attack surface.
+
+The proposed study treats SE-PIM as a strong prior architectural starting point, but it asks whether the secure-computation model is complete if the data-cleaning phase remains outside the PIM module. If the main kernel is secure but the cleaning step leaks information, the end-to-end confidentiality of the pipeline remains incomplete. PIM-Cleanser is therefore framed as an added sanitization layer, not as a replacement for SE-PIM.
+
+\subsection{Side-Channel Leakage in Protected Execution}
+
+Side-channel research shows that encrypted or isolated execution does not automatically eliminate leakage. Controlled-channel attacks can exploit page-fault behavior to infer memory access patterns \cite{Xu2015Controlled}. Prefetch and cache-related attacks can reveal address or control-flow information \cite{Gruss2016Prefetch}. Branch-shadowing attacks show that fine-grained control-flow behavior inside enclaves can be inferred under certain conditions \cite{Lee2017BranchShadowing}. These works collectively establish that confidentiality must be evaluated not only in terms of cryptographic protection, but also in terms of observable behavior.
+
+Cleaning dirty data is especially relevant because it is typically conditional. The program checks whether a value is NaN, whether a sentinel is present, or whether a value exceeds a threshold. If repair writes occur only for dirty records, the access pattern itself becomes a signal. This proposal therefore treats data sanitization as a side-channel-sensitive operation.
+
+\subsection{Access-Pattern Hiding and ORAM}
+
+Oblivious RAM provides a formal approach to hiding access patterns \cite{Goldreich1996ORAM}. It is important conceptually because it shows that access-pattern confidentiality can be treated as a security property. However, ORAM can introduce substantial overhead, and full ORAM may be unsuitable for every data-intensive analytics workload. PIM-Cleanser does not claim to replace ORAM. Instead, it uses a more targeted approach: execute conditional cleaning internally when possible, and use uniform-stride dummy access semantics in hybrid mode when host-PIM transfers are required.
+
+\subsection{Dirty Data and Data Preparation}
+
+Data preparation research emphasizes that cleaning is not a peripheral task. Production pipelines need checks for missing values, invalid ranges, schema changes, and inconsistent records \cite{Schelter2018DataQuality,Fernandes2023DataPreparation}. Data-quality problems can degrade downstream machine-learning and analytics outcomes \cite{Qi2021DirtyData}. In high-stakes AI settings, data problems can cascade into delayed or hidden failures \cite{Sambasivan2021DataCascades}. Missingness may also be meaningful in sensitive domains such as healthcare \cite{Chen2023MissingHealthcare}. These findings support the assumption that dirty data must be addressed before confidential analytics can be trusted.
+
+\subsection{k-Means, Outliers, and Quality Degradation}
+
+k-means clustering is sensitive to corrupted points because centroids are computed from assigned data points. If an extreme outlier is included in a cluster, the centroid can shift. If a NaN is included in a numerical reduction, the computation may fail or propagate undefined values. Prior work has shown that outliers and noise can significantly affect clustering behavior \cite{Chawla2013KMeansOutliers,Im2020NoiseKMeans}. Therefore, k-means is a suitable workload for evaluating whether PIM-Cleanser can restore analytical quality after controlled corruption.
+
+\subsection{Synthesis and Identified Gap}
+
+The literature supports the importance of PIM, confidential execution, side-channel security, and data quality. Yet the interaction between these areas remains insufficiently addressed. SE-PIM-style systems protect computation, but dirty-data cleaning may occur before or outside that protected computation. Side-channel research shows that access patterns can leak information, but it has not focused specifically on ETL cleaning inside confidential PIM. Data-quality research shows that cleaning is necessary, but it usually assumes a conventional software environment rather than a protected memory module. The proposed study addresses this intersection by evaluating secure data sanitization inside the PIM execution boundary.
+
+\subsection{Conceptual Framework}
+
+The conceptual framework of this study links dirty confidential input data, sanitization strategy, observable access behavior, analytical quality, and performance overhead. The independent variable is the sanitization strategy: corrupted execution without sanitization, conventional host-side conditional cleaning, full in-PIM sanitization through the PIM-Cleanser layer, and hybrid sanitization with dummy access semantics. The dependent variables are runtime, overhead, throughput, clustering quality, dirty-record removal, and leakage observability. The core assumption is that adding conditional cleaning inside the PIM module reduces host-visible data-dependent behavior while preserving the analytical benefit of cleaning.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.92\linewidth}
+\centering
+\textbf{Dirty confidential dataset}\\
+NaNs, null sentinels, outliers\\[0.4em]
+$\Downarrow$\\[0.4em]
+\textbf{Sanitization strategy}\\
+No cleaning \quad Host-side conditional cleaning\\
+Full in-PIM cleaning \quad Hybrid dummy-shaped cleaning\\[0.4em]
+$\Downarrow$\\[0.4em]
+\textbf{Observed outcomes}\\
+Runtime overhead \quad Quality restoration \quad Dirty-record removal \quad Throughput \quad Leakage observability\\[0.4em]
+$\Downarrow$\\[0.4em]
+\textbf{Research decision}\\
+Is secure in-memory sanitization practical and more confidential than host-side conditional cleaning?
+\end{minipage}}
+\caption{Conceptual framework of the proposed PIM-Cleanser study.}
+\label{fig:conceptual}
+\end{figure}
+
+\section{Research Methodology}
+
+\subsection{Research Design}
+
+The study will use a quantitative experimental system-evaluation design. It is quantitative because the main outcomes are numerical: runtime, overhead percentage, throughput, dirty-record count, convergence quality, and access-pattern observability. It is experimental because the study manipulates conditions such as sanitization strategy, corruption rate, and hybrid transfer block size. It is a system-evaluation study because the object being evaluated is the proposed PIM-Cleanser extension layer and its execution behavior on an SE-PIM-based prior foundation rather than a human population.
+
+This design is appropriate for a quantitative computing study because it specifies the task, data source, experimental environment, protocol, baselines, metrics, analysis plan, and validity threats.
+
+\subsection{Design Type Decision Card}
+
+\begin{table}[H]
+\centering
+\caption{Design type decision card.}
+\label{tab:designcard}
+\begin{tabularx}{\linewidth}{@{}L{0.25\linewidth}Y@{}}
+\toprule
+\textbf{Design item} & \textbf{Decision} \\
+\midrule
+General design & Quantitative experimental system evaluation. \\
+Computing family & Algorithm/System Evaluation with simulation support. \\
+Main task & Secure sanitization of dirty confidential data before k-means clustering. \\
+Unit of analysis & Experimental run under a defined condition. \\
+Unit of observation & Runtime log, quality score, dirty-record count, throughput record, and access trace for each run. \\
+Main comparison & Full in-PIM cleaning and hybrid dummy-shaped cleaning compared with clean, corrupted, and conventional host-side conditional-cleaning baselines. \\
+Main evidence & Numerical performance, quality, and leakage-observability metrics. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Variables and Operational Definitions}
+
+\begin{longtable}{@{}L{0.18\linewidth}L{0.22\linewidth}L{0.56\linewidth}@{}}
+\caption{Variables and operational definitions.}
+\label{tab:variables}\\
+\toprule
+\textbf{Variable type} & \textbf{Variable} & \textbf{Operational definition} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable type} & \textbf{Variable} & \textbf{Operational definition} \\
+\midrule
+\endhead
+Independent & Sanitization mode & Clean baseline, corrupted no-sanitization, conventional host-side conditional cleaning, full in-PIM cleaning, and hybrid cleaning. \\
+Independent & Corruption type & NaN, null sentinel, and outlier injection. \\
+Independent & Corruption rate & Percentage of data points corrupted in a dataset, fixed at 10\% for the primary evaluation. \\
+Independent & Hybrid block size & ACCESS\_DATA transfer block size, planned across a fixed set such as 1 KB, 4 KB, 16 KB, 64 KB, and 128 KB. \\
+Dependent & Runtime & Total simulated execution time for cleaning plus workload execution. \\
+Dependent & Runtime overhead & Percentage increase relative to the selected clean baseline. \\
+Dependent & Quality restoration & Centroid convergence ratio relative to clean-data k-means results. \\
+Dependent & Dirty-record removal & Percentage reduction in known dirty entries after sanitization, calculated from dirty entries before and after cleaning. \\
+Dependent & Throughput & Effective transfer or cleaning throughput in hybrid mode. \\
+Dependent & Leakage observability & Host-visible conditional write count, trace or block-count variance, and correlation between dirty-record locations and host-visible writes. \\
+Control & Workload & k-means clustering workload and fixed workload parameters. \\
+Control & Dataset size & Fixed at 131,072 records, 8 float32 dimensions, and 512 MB total size for the primary evaluation. \\
+Control & Simulator configuration & gem5 version, CPU model, memory configuration, cache settings, and clock assumptions. \\
+Control & Random seed & Fixed seed 7 for primary corruption placement and experimental reproducibility. \\
+\bottomrule
+\end{longtable}
+
+\begin{table}[H]
+\centering
+\caption{Planned factors and levels for the experimental design.}
+\label{tab:factors}
+\begin{tabularx}{\linewidth}{@{}L{0.26\linewidth}Y@{}}
+\toprule
+\textbf{Factor} & \textbf{Planned levels} \\
+\midrule
+Sanitization mode & Clean baseline, corrupted no-sanitization, conventional host-side conditional cleaning, full in-PIM cleaning, and hybrid dummy-shaped cleaning. \\
+Corruption type & NaN values, null sentinel rows, statistical outliers, and mixed corruption. \\
+Corruption rate & Primary level fixed at 10\% of records. \\
+Hybrid block size & 1 KB, 4 KB, 16 KB, 64 KB, and 128 KB. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{PIM-Cleanser Architecture}
+
+PIM-Cleanser will be modeled as a secure data-sanitization phase that executes before the main analytical kernel. The host enclave first locks the protected memory bank. The PIM-side cleaner then scans records sequentially inside the memory module. For each feature, it checks whether the value is a null sentinel, a NaN, or outside the acceptable numerical range. Dirty values are repaired inside the PIM module, so conditional repair behavior does not traverse the host-memory bus.
+
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.9\linewidth}
+\begin{enumerate}
+  \item Dirty confidential dataset is placed in protected memory.
+  \item Host enclave issues \texttt{LOCK\_MEM}.
+  \item PIM core executes \texttt{pim\_cleaner}.
+  \item Conditional detection and repair happen inside the memory module.
+  \item Sanitized data feeds the PIM k-means kernel.
+  \item Host receives aggregate result and issues \texttt{UNLOCK\_MEM}.
+\end{enumerate}
+\end{minipage}}
+\caption{Planned PIM-Cleanser execution flow.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{PIM Cleaning Algorithm}
+
+The planned cleaner is intentionally simple in the initial evaluation model because the purpose of the study is to evaluate whether secure in-PIM cleaning is feasible and beneficial. More advanced imputation can be considered in future work.
+
+\begin{lstlisting}[caption={Planned PIM-side cleaning kernel.},label={lst:cleaner}]
+Input: Protected memory bank M, number of records N, threshold th
+Output: Sanitized memory bank M
+
+Host issues LOCK_MEM
+
+for i = 0 to N - 1 do
+    record = M[i]
+    for each float feature f in record do
+        if is_sentinel(f) then
+            f = 0.0
+        else if is_nan(f) then
+            f = 0.0
+        else if f > th then
+            f = th
+        else if f < -th then
+            f = -th
+        end if
+    end for
+    M[i] = record
+end for
+
+Execute analytical kernel
+Host issues UNLOCK_MEM
+\end{lstlisting}
+
+\subsection{Threat Model}
+
+The proposed study assumes a passive adversary who can observe the physical memory bus or host-visible memory transaction behavior, including timing and address-sequence patterns. The adversary cannot modify the hardware, cannot break cryptographic primitives, and cannot directly read plaintext values inside protected memory. The adversary's goal is to infer the location, density, or distribution of dirty records from data-dependent cleaning behavior. This model is consistent with the concern raised by TEE side-channel literature that observable behavior can reveal information even when data values are encrypted \cite{Xu2015Controlled,Lee2017BranchShadowing}.
+
+The following are outside the main threat model: power analysis, electromagnetic leakage, malicious PIM hardware, compromised cryptographic primitives, active tampering with the dataset, and cache-timing effects not represented by the selected simulation setup.
+
+\subsection{Dataset and Corruption Plan}
+
+The primary data source will be a synthetic controlled numerical dataset designed for k-means clustering and reproducible corruption. The clean reference dataset will contain 131,072 data points, each represented as an 8-dimensional float32 feature vector, for a total dataset size of 512 MB. Controlled corruptions will be injected using fixed random seed 7. The primary corruption rate will be 10\%, or 13,107 records, divided equally across NaN values, null sentinel rows, and extreme numerical outliers beyond $\pm 1000$. This design allows the evaluation to compare clean execution, corrupted execution, and sanitized execution under known ground truth.
+
+\begin{table}[htbp]
+\centering
+\caption{Planned dataset and corruption design.}
+\label{tab:dataset}
+\begin{tabularx}{\linewidth}{@{}L{0.26\linewidth}Y@{}}
+\toprule
+\textbf{Item} & \textbf{Planned decision} \\
+\midrule
+Data source & Synthetic controlled dataset. \\
+Data type & 8-dimensional numerical float32 feature vectors. \\
+Dataset size & 131,072 records, 512 MB total. \\
+Primary workload & k-means clustering. \\
+Corruption rate & 10\% of records, equal to 13,107 corrupted records in the primary evaluation. \\
+Corruption classes & Equal portions of NaN values, null sentinel rows, and outliers exceeding $\pm 1000$. \\
+Corruption placement & Uniform random placement with fixed seed 7 for reproducibility. \\
+Ground truth & Clean reference output used for quality comparison. \\
+Quality metric & Centroid convergence ratio within tolerance $10^{-3}$. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The synthetic data source is appropriate for this proposal because it provides known corruption ground truth, reproducible dirty-record placement, and no human-subject privacy risk. It also allows fair comparison across clean, corrupted, host-side, full in-PIM, and hybrid conditions because each condition can be executed over the same controlled data layout.
+
+\subsection{Experimental Environment and Implementation Details}
+
+The main evaluation will use gem5 because it is a widely used architectural simulator and supports controlled system-level evaluation \cite{LowePower2020Gem5}. The planned environment will use and document:
+
+\begin{itemize}
+  \item gem5 full-system simulation mode.
+  \item Eight in-order \texttt{TimingSimpleCPU} ARMv7 host cores at 4.0 GHz.
+  \item Per-core 32 KB L1 instruction cache, per-core 64 KB L1 data cache, and a shared 256 KB last-level cache.
+  \item Eight DDR3 memory channels of 64 MB each, for 512 MB total simulated memory.
+  \item One in-order ARMv7 PIM core per memory bank at 1 GHz with 1 MB local SRAM.
+  \item gem5 ARM full-system bundle kernel and operating-system image details.
+  \item Compiler versions, build flags, dataset generator version, fixed random seed, cleaning kernel version, and workload kernel version.
+\end{itemize}
+
+The planned evaluation will document deviations from the original SE-PIM evaluation setup, including the use of a DDR3 multi-channel backend rather than the native HMCVault model and the use of a \texttt{TimingSimpleCPU} host model rather than a dual-threaded in-order host core. These details are part of validity and reproducibility because they affect absolute timing while preserving the relative comparison focus of the proposal.
+
+\subsection{Baselines and Comparison Conditions}
+
+\begin{longtable}{@{}L{0.07\linewidth}L{0.28\linewidth}L{0.61\linewidth}@{}}
+\caption{Planned baselines and comparison conditions.}
+\label{tab:baselines}\\
+\toprule
+\textbf{ID} & \textbf{Condition} & \textbf{Purpose} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Condition} & \textbf{Purpose} \\
+\midrule
+\endhead
+C0 & Clean SE-PIM baseline & Establish ideal execution time and quality when no dirty data is present. \\
+C1 & Corrupted no-sanitization baseline & Measure quality degradation and runtime behavior when dirty data is not cleaned. \\
+C2 & Conventional host-side conditional cleaning & Demonstrate the security risk and performance behavior of conditional host-side repair. \\
+C3 & Full in-PIM PIM-Cleanser & Evaluate the proposed fully internal cleaning approach. \\
+C4 & Hybrid PIM-Cleanser with dummy semantics & Evaluate the trade-off when host-PIM orchestration is needed. \\
+C5 & Hybrid block-size variants & Measure how block size affects throughput and overhead. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Experimental Protocol}
+
+The planned experiment will follow a repeatable sequence. Each condition will be executed using the same workload configuration and dataset size unless the specific experiment intentionally varies a parameter. The protocol will include:
+
+\begin{enumerate}
+  \item Generate the clean synthetic dataset.
+  \item Produce corrupted dataset variants using fixed seed 7.
+  \item Run the clean baseline and store runtime and quality output.
+  \item Run the corrupted no-sanitization baseline.
+  \item Run the conventional host-side conditional-cleaning baseline.
+  \item Run full in-PIM PIM-Cleanser and then the k-means workload.
+  \item Run hybrid PIM-Cleanser across block-size settings.
+  \item Capture runtime, throughput, dirty-record count, quality, and access-pattern traces.
+  \item Use seed 7 as the primary deterministic configuration and record any additional seed runs only as sensitivity checks.
+  \item Freeze raw logs before analysis.
+  \item Produce analysis tables and figures from frozen logs only.
+\end{enumerate}
+
+\subsection{Analysis Plan}
+
+\subsubsection{Runtime Overhead}
+
+Runtime overhead will be calculated as:
+
+\[
+\text{Overhead}(\%) = \frac{T_{\text{condition}} - T_{\text{baseline}}}{T_{\text{baseline}}} \times 100.
+\]
+
+The clean SE-PIM run will be used as the primary baseline for runtime overhead. Hybrid overhead will also be compared across block sizes.
+
+\subsubsection{Quality Restoration}
+
+Quality restoration will be measured using a centroid convergence ratio:
+
+\[
+\text{Quality} = \frac{\text{Number of centroids matching clean reference within tolerance}}{\text{Total number of centroids}}.
+\]
+
+The tolerance will be fixed before analysis. A score of 1.0 indicates that sanitized execution reproduces the clean reference clustering result within tolerance.
+
+\subsubsection{Dirty-Record Removal}
+
+Dirty-record removal will be measured by counting how many known dirty entries remain after cleaning:
+
+\[
+\text{Removal Rate} = 1 - \frac{\text{Dirty records after cleaning}}{\text{Dirty records before cleaning}}.
+\]
+
+\subsubsection{Hybrid Throughput}
+
+Hybrid throughput will be calculated from transferred data size and elapsed transfer/cleaning time. The analysis will compare block sizes to identify the point at which communication overhead is amortized.
+
+\subsubsection{Leakage Observability}
+
+Leakage observability will be evaluated by comparing host-visible access traces across corruption patterns. The planned indicators are host-visible conditional repair-write count, trace length or block-count variance across corruption patterns, and correlation between dirty-record locations and host-visible writes. A conventional host-side cleaner is expected to show data-dependent behavior because repair writes occur only for dirty records. Full in-PIM cleaning is expected to produce zero host-visible conditional repair writes because repairs occur inside the protected PIM module. Hybrid dummy-shaped cleaning is expected to expose a fixed block-level access pattern that is independent of dirty-record locations.
+
+\subsection{Analysis Mapping Matrix}
+
+\begin{longtable}{@{}L{0.07\linewidth}L{0.25\linewidth}L{0.22\linewidth}L{0.42\linewidth}@{}}
+\caption{Research question to analysis mapping.}
+\label{tab:analysismap}\\
+\toprule
+\textbf{RQ} & \textbf{Primary metric} & \textbf{Comparison} & \textbf{Planned interpretation} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{RQ} & \textbf{Primary metric} & \textbf{Comparison} & \textbf{Planned interpretation} \\
+\midrule
+\endhead
+RQ1 & Dirty-record removal rate & Before vs after PIM-Cleanser & Determines whether the cleaner repairs the intended corruption classes. \\
+RQ2 & Runtime overhead & C3 vs C0 and C1 & Determines whether secure cleaning is practical. \\
+RQ3 & Quality restoration & C3 vs C1 and C0 & Determines whether cleaning restores analytical quality. \\
+RQ4 & Throughput and overhead & C4/C5 block-size variants & Determines hybrid performance trade-offs. \\
+RQ5 & Leakage-observability indicators & C2 vs C3/C4 & Determines whether proposed modes reduce data-dependent observability. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Fair Comparison Policy}
+
+The study will use the same dataset size, workload configuration, simulator settings, and major environment parameters across comparison conditions unless a variable is intentionally changed. If a condition uses a different block size, corruption seed, or dataset variant, that difference will be documented. The study will not tune the proposed method under more favorable conditions than the baselines. The same measurement procedure will be applied to all conditions. Any failed runs, exclusions, or environment changes will be recorded.
+
+\subsection{Validity Threats and Mitigation}
+
+\subsubsection{Internal Validity}
+
+Internal validity may be threatened by implementation errors, inconsistent simulator settings, differences between dataset variants, or measurement mistakes. Mitigation will include fixed seeds, repeated checks of corruption counts, frozen configuration files, and consistent measurement scripts.
+
+\subsubsection{Construct Validity}
+
+Construct validity concerns whether the selected metrics truly represent the intended concepts. Runtime and throughput are direct performance measures. Centroid convergence ratio represents clustering-quality restoration, but it may not capture every aspect of clustering quality. Leakage observability will therefore be represented through host-visible conditional write count, trace or block-count variance, dirty-location/write correlation, and threat-model interpretation rather than through a single unsupported number.
+
+\subsubsection{External Validity}
+
+External validity is limited because the study uses simulation and a selected workload. Results may not generalize directly to all PIM hardware, all workloads, or all dirty-data types. The study mitigates this by documenting assumptions and identifying future hardware validation as a follow-up.
+
+\subsubsection{Conclusion Validity}
+
+Conclusion validity may be threatened if too few runs are performed or if the analysis overgeneralizes from a single dataset. The study will avoid overclaiming and will report results as evidence under the defined experimental conditions.
+
+\subsection{Ethical Considerations}
+
+The proposed study uses synthetic or controlled datasets rather than real personal data. This reduces risks related to privacy and human subjects. However, the topic itself concerns confidentiality and side-channel leakage. Therefore, the study will avoid releasing exploit code that could be misused without appropriate context. If real traces or sensitive datasets are ever introduced, they must be anonymized, legally obtained, and handled under explicit permission. The study will also maintain academic integrity by clearly distinguishing prior work, the SE-PIM foundation, and the present PIM-Cleanser study.
+
+\subsection{Reproducibility Plan}
+
+The study will maintain a reproducibility package containing:
+
+\begin{itemize}
+  \item LaTeX proposal source and bibliography.
+  \item Dataset-generation scripts or detailed generation parameters.
+  \item Corruption configuration and random seeds.
+  \item gem5 configuration files.
+  \item Kernel source-code version identifiers.
+  \item Raw logs and processed analysis tables.
+  \item A README describing how to reproduce the main runs.
+\end{itemize}
+
+The reproducibility plan is important because experimental computing research depends on environment details. A result that cannot be rerun or inspected is weak evidence.
+
+\section{Expected Outcomes}
+
+The study is expected to produce the following outcomes:
+
+\begin{enumerate}
+  \item A clear extension model for secure PIM-side data sanitization on top of the SE-PIM foundation.
+  \item A PIM-side cleaning kernel capable of handling NaNs, null sentinels, and outliers.
+  \item A quantitative estimate of the runtime overhead introduced by secure in-memory cleaning.
+  \item Evidence that dirty-data cleaning restores k-means clustering quality compared with corrupted no-sanitization execution.
+  \item A hybrid-mode analysis showing the relationship between transfer block size, throughput, and overhead.
+  \item A security analysis showing how internal cleaning and dummy-shaped access reduce data-dependent host-visible behavior.
+  \item A set of documented limitations and future directions for real-hardware validation and richer imputation methods.
+\end{enumerate}
+
+\section{Expected Contributions}
+
+The expected contributions are:
+
+\begin{itemize}
+  \item \textbf{Extension contribution:} A secure in-memory data-sanitization stage integrated on top of an SE-PIM-based confidential PIM execution model.
+  \item \textbf{Security contribution:} Identification and mitigation of ETL-stage side-channel leakage caused by conditional dirty-data cleaning.
+  \item \textbf{Experimental contribution:} A reproducible gem5-based evaluation plan for measuring performance, quality, and leakage observability.
+  \item \textbf{Methodological contribution:} A structured quantitative evaluation framework that connects the research gap, study objectives, experimental design, and analysis strategy.
+\end{itemize}
+
+\section{Work Plan and Timeline}
+
+The study can be planned across twelve weeks. The exact schedule may be adjusted according to project constraints, submission timelines, and simulation readiness.
+
+\begin{longtable}{@{}L{0.13\linewidth}L{0.83\linewidth}@{}}
+\caption{Proposed work plan.}
+\label{tab:timeline}\\
+\toprule
+\textbf{Weeks} & \textbf{Planned activities} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Weeks} & \textbf{Planned activities} \\
+\midrule
+\endhead
+1--2 & Refine the problem framing, complete the preliminary review of related literature, and finalize the study design. \\
+3 & Define the threat model, variables, dataset-generation strategy, and corruption model. \\
+4--5 & Configure the gem5 environment and reproduce SE-PIM-style baseline workload behavior. \\
+6 & Implement or model the PIM-side cleaning kernel and validate dirty-record detection. \\
+7 & Run clean, corrupted, and full in-PIM cleaning experiments. \\
+8 & Implement or model hybrid cleaning with dummy access semantics and block-size variations. \\
+9 & Collect and freeze runtime, quality, throughput, and access-pattern logs. \\
+10 & Analyze overhead, quality restoration, dirty-record removal, and leakage observability. \\
+11 & Write results, limitations, validity threats, and reproducibility documentation. \\
+12 & Revise final document, format references, compile PDF, and prepare final presentation or dissemination materials. \\
+\bottomrule
+\end{longtable}
+
+\section{Conclusion}
+
+This proposal addresses a specific gap in confidential computing research: secure data sanitization before data-intensive SE-PIM-style workloads. Existing confidential PIM architectures such as Duy and Lee's SE-PIM provide a strong foundation for secure in-memory computation, but real data pipelines require cleaning before computation. If cleaning is performed by a host processor, the conditional nature of sanitization may leak information through timing and memory-access behavior. If data is not cleaned, downstream analytical quality may degrade. PIM-Cleanser is proposed as a secure in-memory cleaning layer that repairs dirty data while reducing host-visible data-dependent behavior on top of the SE-PIM foundation.
+
+The proposed research is positioned to evaluate whether dirty-data cleaning can be moved into the protected PIM boundary without sacrificing analytical utility or practical performance. By comparing clean, corrupted, host-side, full in-PIM, and hybrid dummy-shaped conditions, the study will assess both the confidentiality value and the performance cost of PIM-Cleanser under controlled experimental assumptions.
+
+\newpage
+\printbibliography
+
+\end{document}
